@@ -330,6 +330,7 @@ To samo co na Vercelu: `node scripts/prepare-database.mjs` (rewrite providera + 
 
 **Wyniki**
 - Gałąź sklepu nie budowała się w Dockerze (problem w sekcji 6). Na `030bafe` z jedną poprawką importu w mojej kopii: 309 passed, 1 failed (A-OUT-07, komplet w przechowalni jest dopiero w niezacommitowanym drzewie sklepu).
+- Po poprawkach agenta sklepu (drzewo robocze `feat/komplety-damskie`, pusta baza): `-n 4` trzy razy 310 passed, `-n 0` 310 passed.
 
 **Czego się nauczyłem**
 - Kontrakt z handoffu trzeba sprawdzić w kodzie: wszystkie komunikaty błędów i zwrot stanu przy anulowaniu zgadzały się, ale przechowalnia była tylko w drzewie roboczym.
@@ -830,7 +831,7 @@ Format: **zasada → dlaczego → przykład z mojego kodu**.
 ### Gałąź sklepu z kompletami nie buduje się w Dockerze (2026-12-04)
 - **Objaw:** `docker compose up --build` pada na `npx next build`: `src/commerce/mock/mock-commerce.ts(136,23): error TS2307: Cannot find module './types'`; w drzewie roboczym dodatkowo `outfit-form.tsx(71,15)`, `src` może być `undefined`.
 - **Przyczyna:** w sklepie zły import: typ `Outfit` jest w `src/commerce/types.ts`, czyli `../types`, nie `./types`. Tryb deweloperski Next.js nie sprawdza typów, więc u autora sklep działał, a produkcyjny build w Dockerze (i bramka) sprawdza.
-- **Rozwiązanie:** zgłoszone agentowi sklepu. Do sprawdzenia testów: osobny worktree `030bafe` w katalogu tymczasowym i poprawka importu tylko w tej kopii; repo sklepu nietknięte.
+- **Rozwiązanie:** zgłoszone agentowi sklepu (handoff w repo sklepu), który poprawił oba miejsca. Do czasu poprawki testy sprawdzałem na osobnym worktree `030bafe` w katalogu tymczasowym z poprawką importu tylko w tej kopii; repo sklepu nietknięte.
 - **Jak zapobiec:** przed wypchnięciem sklepu `npx next build` albo `tsc --noEmit`; bramka i tak to wyłapie, ale później.
 - **Na rozmowie:** Gałąź aplikacji działała u autora, ale nie budowała się w Dockerze, bo tryb deweloperski nie sprawdza typów. Zgłosiłem błąd, a żeby nie czekać, sprawdziłem moje testy na kopii z jedną poprawioną linią.
 ---
