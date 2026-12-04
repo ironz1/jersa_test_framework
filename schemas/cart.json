@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "cart.json",
   "title": "CartView: GET/POST/PATCH/DELETE /api/commerce/cart",
-  "description": "Spisane z odpowiedzi z 2026-11-13. customFit i sizeSurcharge mogą nie występować na starych liniach. 2026-11-19: discountCode (pusty bez kodu) i discountAmount (0 bez kodu), kasa z feat/payu.",
+  "description": "Spisane z odpowiedzi z 2026-11-13. customFit i sizeSurcharge mogą nie występować na starych liniach. 2026-11-19: discountCode (pusty bez kodu) i discountAmount (0 bez kodu), kasa z feat/payu. 2026-12-04: linia kompletu (feat/komplety-damskie) ma dodatkowo outfitSlug, outfitName, outfitImageSrc i parts; productSlug to slug kompletu, size to „set”, product to null. Zwykła linia produktu tych pól nie ma.",
   "type": "object",
   "required": [
     "id",
@@ -59,6 +59,23 @@
         "sizeSurcharge": {
           "type": "integer"
         },
+        "outfitSlug": {
+          "type": "string"
+        },
+        "outfitName": {
+          "type": "string"
+        },
+        "outfitImageSrc": {
+          "type": "string"
+        },
+        "parts": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/outfitPart"
+          }
+        },
         "product": {
           "anyOf": [
             {
@@ -68,6 +85,31 @@
               "type": "null"
             }
           ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "outfitPart": {
+      "type": "object",
+      "required": [
+        "productSlug",
+        "name",
+        "size",
+        "unitAmount"
+      ],
+      "properties": {
+        "productSlug": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string"
+        },
+        "unitAmount": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "additionalProperties": false

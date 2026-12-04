@@ -320,6 +320,21 @@ To samo co na Vercelu: `node scripts/prepare-database.mjs` (rewrite providera + 
 - Równoległe testy to darmowy test obciążeniowy: cztery procesy składające zamówienia naraz trafiły w wyścig, którego nie widać przy jednym procesie.
 - Jeden zielony przebieg bramki nie dowodzi braku wyścigu. Błąd zależny od czasu trzeba sprawdzać kilkoma przebiegami.
 
+### Komplety damskie — 2026-12-04
+
+**Co powstało**
+- Gałąź `feat/komplety-damskie` w parze z gałęzią sklepu (handoff z 2026-12-04). Komplet to 2–3 produkty kupowane razem, każdy w swoim rozmiarze, a w koszyku i w zamówieniu jest jedną pozycją.
+- Fixture `make_outfit` / `outfit` (`src/jersa/db/outfits.py`): komplet `test-<hex>` wstawiony do `OutfitRow` z własnych produktów testu (ADR-018). `CommerceApi.add_outfit`.
+- `schemas/cart.json`: linia kompletu ma opcjonalne `outfitSlug`, `outfitName`, `outfitImageSrc` i `parts` (każda część z `additionalProperties: false`).
+- 11 przypadków: K-12, A-OUT-01…07, D-OUT-01…03 (R39–R40); 5 testów frameworka. D-ORD-01 i zwykła pozycja bez zmian.
+
+**Wyniki**
+- Gałąź sklepu nie budowała się w Dockerze (problem w sekcji 6). Na `030bafe` z jedną poprawką importu w mojej kopii: 309 passed, 1 failed (A-OUT-07, komplet w przechowalni jest dopiero w niezacommitowanym drzewie sklepu).
+
+**Czego się nauczyłem**
+- Kontrakt z handoffu trzeba sprawdzić w kodzie: wszystkie komunikaty błędów i zwrot stanu przy anulowaniu zgadzały się, ale przechowalnia była tylko w drzewie roboczym.
+- Darmowa dostawa od 800 zł zmienia sumę zamówienia, więc test sumy z dostawą musi zostać poniżej progu.
+
 <!--
 ### Etap N — <data rozpoczęcia> → <data zakończenia>
 - **Zrobione:**
@@ -651,6 +666,16 @@ core/           → konfiguracja, logowanie, klienci, utils
 - **Konsekwencje:** każdy poziom testów ma jedną przyczynę porażki: błąd panelu nie psuje testów rabatów. Koszt: testy kodów i panelu wymagają bazy, więc na STG bez `DATABASE_URL` są pomijane (jak wszystkie testy z własnym produktem); testy panelu dostają parametr `[chromium]`, bo korzystają z przeglądarki. Wrócić do tematu, gdy sklep dostanie endpoint logowania albo usuwania kodów.
 - **Na rozmowie:** Kody rabatowe do testów wstawiam prosto do bazy, każdy test ma własny i sprząta go po sobie, tak samo jak własny produkt. Sam panel kodów testuję osobno: przeglądarka loguje się raz, a testy API używają jej ciasteczka. Dzięki temu błąd w panelu nie psuje testów rabatów w kasie.
 
+### ADR-018: Komplet testu wstawiany do bazy z własnych produktów, tylko kolumny bez wartości domyślnej
+- **Data:** 2026-12-04
+- **Kontekst:** testy kompletów potrzebują kompletu w sklepie. Seed go nie wstawia, a panel ma endpoint `POST /api/admin/outfits` (po zalogowaniu). Gałąź sklepu dokładała kolumny `OutfitRow` (opis, lista zdjęć) już po ostatnim commicie.
+- **Rozważane opcje:**
+  - A — fixture wstawia wiersz `OutfitRow` z częściami z `make_product` (jak produkt, ADR-012; jak kody, ADR-017)
+  - B — fixture zakłada komplet przez panel: bliżej prawdziwego użycia, ale każdy test kompletu potrzebuje przeglądarki do logowania, a błąd panelu zatrzymuje testy koszyka
+- **Decyzja:** A. Komplet dostaje slug `test-<hex>`, usuwanie i ukrywanie odmawia sluga bez prefiksu. Fixture podaje tylko kolumny bez wartości domyślnej (`id`, `slug`, `name`, `imageSrc`, `partSlugs`, `hidden`); opis, lista zdjęć i data biorą domyślne, a sklep bez listy zdjęć pokazuje okładkę. Wspólne wstawianie z jawną listą kolumn: `insert_row` w `src/jersa/db/products.py`.
+- **Konsekwencje:** testy koszyka i zamówień nie zależą od panelu ani od przeglądarki; ta sama fixture działa na `030bafe` i na drzewie z nowymi kolumnami. Sam endpoint panelu kompletów nie ma testu; dopisać, gdy właściciel zechce go w bramce.
+- **Na rozmowie:** Komplet do testu wstawiam prosto do bazy, składając go z produktów, które test i tak sobie tworzy. Podaję tylko wymagane kolumny, więc gdy sklep dokłada nowe pola z wartością domyślną, testy dalej działają.
+
 <!--
 ### ADR-001: <tytuł decyzji>
 - **Data:**
@@ -801,6 +826,13 @@ Format: **zasada → dlaczego → przykład z mojego kodu**.
 - **Rozwiązanie:** usunięcie starych kopii sklepu z katalogu tymczasowego, potem `docker image prune -f` i `docker builder prune -f` (obrazy w użyciu i wolumeny zostają).
 - **Jak zapobiec:** co jakiś czas `docker system df` i czyszczenie po serii przebudów; plik dysku Dockera na Windows sam się nie zmniejsza, trzeba go skompaktować.
 - **Na rozmowie:** Po kilkudziesięciu przebudowach obrazu zabrakło miejsca na dysku. Wyczyściłem nieużywane obrazy i pamięć podręczną buildów Dockera, a teraz sprawdzam zajętość po serii przebudów.
+
+### Gałąź sklepu z kompletami nie buduje się w Dockerze (2026-12-04)
+- **Objaw:** `docker compose up --build` pada na `npx next build`: `src/commerce/mock/mock-commerce.ts(136,23): error TS2307: Cannot find module './types'`; w drzewie roboczym dodatkowo `outfit-form.tsx(71,15)`, `src` może być `undefined`.
+- **Przyczyna:** w sklepie zły import: typ `Outfit` jest w `src/commerce/types.ts`, czyli `../types`, nie `./types`. Tryb deweloperski Next.js nie sprawdza typów, więc u autora sklep działał, a produkcyjny build w Dockerze (i bramka) sprawdza.
+- **Rozwiązanie:** zgłoszone agentowi sklepu. Do sprawdzenia testów: osobny worktree `030bafe` w katalogu tymczasowym i poprawka importu tylko w tej kopii; repo sklepu nietknięte.
+- **Jak zapobiec:** przed wypchnięciem sklepu `npx next build` albo `tsc --noEmit`; bramka i tak to wyłapie, ale później.
+- **Na rozmowie:** Gałąź aplikacji działała u autora, ale nie budowała się w Dockerze, bo tryb deweloperski nie sprawdza typów. Zgłosiłem błąd, a żeby nie czekać, sprawdziłem moje testy na kopii z jedną poprawioną linią.
 ---
 
 ## 7. Zarządzanie frameworkiem
@@ -910,6 +942,7 @@ Plików `scripts/build_traceability.py` i `src/jersa/traceability.py` przy dodaw
 44. **Trzymaj założenia o seedzie w jednym pliku** — seed sklepu przestał wstawiać produkty podglądu; testy czytające seed i healthcheck przeszły na `sukienka-stella` ze stałych w `src/jersa/seed.py`.
 45. **Po zmianie listy w aplikacji zmień dane testów w jednym miejscu** — nowe metody dostawy weszły przez `SHIPPING_METHODS`, a parametryzacja sama dała przypadek dla pobrania.
 46. **Potwierdzaj błąd zależny od czasu kilkoma przebiegami równoległymi i jednym sekwencyjnym** — tak wyszła kolizja numerów zamówień w sklepie; D-ORD-01 dostał przy tym cenę sztuki `unitAmount`.
+47. **Testy kompletu jako jednej pozycji koszyka i zamówienia** — fixture kompletu z własnych produktów (ADR-018), opcjonalne pola linii kompletu w `cart.json`, 11 przypadków R39–R40.
 
 ---
 
@@ -1188,6 +1221,11 @@ Pytania, które mogą paść, i odpowiedź oparta na **moim** frameworku (z link
 - **Odpowiedź:** testy idą równolegle na czterech procesach (pytest-xdist), każdy na własnych danych, więc zamówienia składają się naraz jak u prawdziwych klientów. Gdy sklep zaczął nadawać numer zamówienia jako „największy + 1”, losowe testy padały na unikacie, a na jednym procesie wszystko przechodziło. Porównanie `-n 4` z `-n 0` wskazało wyścig, a nie błąd w danych.
 - **Uwaga:** taki błąd nie wychodzi za każdym razem. Jeden zielony przebieg nic nie dowodzi, poprawkę potwierdziłem trzema przebiegami równoległymi. Przyczyna była w bazie: transakcja na poziomie READ COMMITTED nie blokuje odczytu maksimum; pomaga blokada albo sekwencja.
 - **Dowód:** `-n 4` w `addopts` (ADR-015), D-ORD-01 i testy kasy w `tests/db/`, sekcja 6 „Dwa równoległe zamówienia dostają ten sam numer”.
+
+### Jak sprawdzasz w bazie operację, która zmienia kilka wierszy naraz?
+- **Odpowiedź:** porównuję stan każdego dotkniętego wiersza ze stanem sprzed akcji. Zamówienie kompletu zdejmuje stan z dwóch albo trzech produktów, więc test czyta `stockBySize` każdej części i sprawdza, że spadł o ilość kompletu tylko w wybranym rozmiarze, a po anulowaniu wrócił do początkowego. Osobno sprawdzam odpis zamówienia: jedna pozycja, cena = suma części.
+- **Uwaga:** sprawdzam też przypadek odmowy (za mało sztuk jednej części): komunikat wskazuje tę część i rozmiar, a koszyk zostaje bez zmian, także gdy brak wychodzi dopiero przy podbiciu ilości.
+- **Dowód:** `tests/db/test_outfits_db.py` (D-OUT-01…03), `tests/api/test_outfits.py` (A-OUT-06), R39.
 
 ---
 

@@ -83,13 +83,19 @@ def product_row(
     }
 
 
-def insert_product(conn: psycopg.Connection, row: dict[str, object]) -> None:
-    """Jawna lista kolumn: nowa kolumna sklepu z wartością domyślną nie psuje wstawiania."""
-    query = sql.SQL('INSERT INTO "ProductRow" ({}) VALUES ({})').format(
+def insert_row(conn: psycopg.Connection, table: str, row: dict[str, object]) -> None:
+    """Wstawia wiersz z jawną listą kolumn: nowa kolumna sklepu z wartością domyślną
+    nie psuje wstawiania."""
+    query = sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
+        sql.Identifier(table),
         sql.SQL(", ").join(sql.Identifier(column) for column in row),
         sql.SQL(", ").join(sql.Placeholder() * len(row)),
     )
     conn.execute(query, list(row.values()))
+
+
+def insert_product(conn: psycopg.Connection, row: dict[str, object]) -> None:
+    insert_row(conn, "ProductRow", row)
 
 
 def lines_pattern(slug: str) -> str:
@@ -97,7 +103,7 @@ def lines_pattern(slug: str) -> str:
     return f'%"productSlug":"{slug}"%'
 
 
-def _require_own(slug: str, action: str) -> None:
+def require_own(slug: str, action: str) -> None:
     """Odmawia zmiany produktu bez prefiksu `test-`: pomyłka w teście nie ruszy danych seeda."""
     if not slug.startswith(OWN_PREFIX):
         raise ValueError(f"Odmowa {action}: '{slug}' nie jest produktem testu ({OWN_PREFIX}…)")
@@ -105,13 +111,13 @@ def _require_own(slug: str, action: str) -> None:
 
 def set_hidden(conn: psycopg.Connection, slug: str, hidden: bool) -> None:
     """Ukrywa albo pokazuje własny produkt w sklepie (kolumna `hidden`)."""
-    _require_own(slug, "ukrycia")
+    require_own(slug, "ukrycia")
     conn.execute('UPDATE "ProductRow" SET hidden = %s WHERE slug = %s', (hidden, slug))
 
 
 def delete_product(conn: psycopg.Connection, slug: str) -> None:
     """Usuwa własny produkt razem z jego zamówieniami i opiniami (tylko produkt testu)."""
-    _require_own(slug, "usunięcia")
+    require_own(slug, "usunięcia")
     conn.execute('DELETE FROM "OrderRow" WHERE "linesJson" LIKE %s', (lines_pattern(slug),))
     conn.execute('DELETE FROM "ReviewRow" WHERE "productSlug" = %s', (slug,))
     conn.execute('DELETE FROM "ProductRow" WHERE slug = %s', (slug,))

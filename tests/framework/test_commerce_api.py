@@ -30,6 +30,19 @@ def test_add_to_cart_defaults(recording_client):
     }
 
 
+def test_add_outfit_sends_parts_in_order(recording_client):
+    client = recording_client
+    parts = [{"productSlug": "a", "size": "36"}, {"productSlug": "b", "size": "38"}]
+    CommerceApi(client).add_outfit("k", parts, quantity=2)
+    assert client.calls == [
+        (
+            "POST",
+            "/api/commerce/cart",
+            {"json": {"outfitSlug": "k", "quantity": 2, "parts": parts}},
+        )
+    ]
+
+
 def test_create_order_defaults_to_standard_customer(recording_client):
     client = recording_client
     CommerceApi(client).create_order()

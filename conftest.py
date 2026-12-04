@@ -8,6 +8,7 @@ pytest_plugins = [
     "jersa.fixtures.api",
     "jersa.fixtures.db",
     "jersa.fixtures.products",
+    "jersa.fixtures.outfits",
     "jersa.fixtures.discounts",
     "jersa.fixtures.admin",
     "jersa.fixtures.orders",
