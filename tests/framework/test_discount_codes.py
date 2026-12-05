@@ -20,3 +20,13 @@ def test_discount_code_row_stores_end_date_as_utc_midnight():
 
 def test_discount_code_row_without_end_date():
     assert discount_code_row("test-x")["endsOn"] is None
+
+
+def test_discount_code_row_without_start_date_leaves_column_out():
+    # Sklep ma `startsOn` z wartością domyślną NULL: wstawienie bez tej kolumny musi działać.
+    assert "startsOn" not in discount_code_row("test-x")
+
+
+def test_discount_code_row_stores_start_date_as_utc_midnight():
+    row = discount_code_row("test-x", starts_on=date(2026, 12, 20))
+    assert row["startsOn"] == datetime(2026, 12, 20, tzinfo=UTC)

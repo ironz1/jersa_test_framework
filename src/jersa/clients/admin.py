@@ -23,10 +23,19 @@ class AdminApi:
         return self.client.get(_CODES)
 
     def create_code(
-        self, code: str, kind: str, value: int, ends_on: str | None = None
+        self,
+        code: str,
+        kind: str,
+        value: int,
+        ends_on: str | None = None,
+        starts_on: str | None = None,
     ) -> requests.Response:
+        """Daty jako `YYYY-MM-DD`. Bez daty początku pola `startsOn` w żądaniu nie ma,
+        jak w panelu sprzed tej zmiany: kod działa od razu."""
         self.created_codes.append(code)
-        body = {"code": code, "kind": kind, "value": value, "endsOn": ends_on}
+        body: dict[str, object] = {"code": code, "kind": kind, "value": value, "endsOn": ends_on}
+        if starts_on is not None:
+            body["startsOn"] = starts_on
         return self.client.post(_CODES, json=body)
 
     def disable_code(self, code_id: str) -> requests.Response:

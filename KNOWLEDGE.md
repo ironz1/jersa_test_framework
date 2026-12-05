@@ -336,6 +336,21 @@ To samo co na Vercelu: `node scripts/prepare-database.mjs` (rewrite providera + 
 - Kontrakt z handoffu trzeba sprawdzić w kodzie: wszystkie komunikaty błędów i zwrot stanu przy anulowaniu zgadzały się, ale przechowalnia była tylko w drzewie roboczym.
 - Darmowa dostawa od 800 zł zmienia sumę zamówienia, więc test sumy z dostawą musi zostać poniżej progu.
 
+### Kod rabatowy z datą początku — 2026-12-05
+
+**Co powstało**
+- Gałąź `feat/kody-rabatowe` w parze z gałęzią sklepu (handoff z 2026-12-04), odbita od `feat/komplety-damskie`, bo PR testów kompletów jeszcze czeka.
+- `make_discount_code(starts_on=...)` i `set_code_starts_on`; bez daty początku wiersz nie ma kolumny `startsOn`, więc każdy stary test sprawdza przy okazji, że wstawianie bez niej działa. `AdminApi.create_code(starts_on=...)` wysyła pole tylko, gdy jest podane.
+- `schemas/admin-discount-code.json`: `startsOn` wymagane w odpowiedzi, jak `endsOn`.
+- Rozszerzone A-DISC-06 (przed dniem początku), A-DISC-07 (od początku do końca włącznie), A-ADM-02 (kod z początkiem); nowe A-CHK-13, A-ADM-06, A-ADM-07 (R41). D-ORD-01, `cart.json` bez zmian.
+
+**Wyniki**
+- Sklep z drzewa roboczego `feat/kody-rabatowe`, pusta baza: `-n 4` sześć razy, z czego pięć razy 324 passed, a raz (zaraz po starcie Dockera, przebiegi po 58–81 s zamiast ~14 s) 3 failed + 1 error na przekroczeniu czasu odpowiedzi 10 s; `-n 0` 324 passed. Kolejne trzy przebiegi po rozgrzaniu: 324 passed w 13–14 s.
+
+**Czego się nauczyłem**
+- Granice dat trzeba sprawdzać po obu stronach: dzień przed początkiem odrzucony, dzień początku i dzień końca przyjęte, a „dziś” liczone w strefie sklepu (Europe/Warsaw), nie komputera z testami.
+- Zmiana ważności kodu między dodaniem do koszyka a zamówieniem to osobny przypadek: sklep musi sprawdzić kod jeszcze raz przy kasie.
+
 <!--
 ### Etap N — <data rozpoczęcia> → <data zakończenia>
 - **Zrobione:**
@@ -944,6 +959,7 @@ Plików `scripts/build_traceability.py` i `src/jersa/traceability.py` przy dodaw
 45. **Po zmianie listy w aplikacji zmień dane testów w jednym miejscu** — nowe metody dostawy weszły przez `SHIPPING_METHODS`, a parametryzacja sama dała przypadek dla pobrania.
 46. **Potwierdzaj błąd zależny od czasu kilkoma przebiegami równoległymi i jednym sekwencyjnym** — tak wyszła kolizja numerów zamówień w sklepie; D-ORD-01 dostał przy tym cenę sztuki `unitAmount`.
 47. **Testy kompletu jako jednej pozycji koszyka i zamówienia** — fixture kompletu z własnych produktów (ADR-018), opcjonalne pola linii kompletu w `cart.json`, 11 przypadków R39–R40.
+48. **Data początku kodu rabatowego** — `starts_on` w fixture i kliencie panelu, `startsOn` w schemacie panelu, granice dat w koszyku, kasie i panelu (R41).
 
 ---
 
@@ -1227,6 +1243,11 @@ Pytania, które mogą paść, i odpowiedź oparta na **moim** frameworku (z link
 - **Odpowiedź:** porównuję stan każdego dotkniętego wiersza ze stanem sprzed akcji. Zamówienie kompletu zdejmuje stan z dwóch albo trzech produktów, więc test czyta `stockBySize` każdej części i sprawdza, że spadł o ilość kompletu tylko w wybranym rozmiarze, a po anulowaniu wrócił do początkowego. Osobno sprawdzam odpis zamówienia: jedna pozycja, cena = suma części.
 - **Uwaga:** sprawdzam też przypadek odmowy (za mało sztuk jednej części): komunikat wskazuje tę część i rozmiar, a koszyk zostaje bez zmian, także gdy brak wychodzi dopiero przy podbiciu ilości.
 - **Dowód:** `tests/db/test_outfits_db.py` (D-OUT-01…03), `tests/api/test_outfits.py` (A-OUT-06), R39.
+
+### Jak testujesz logikę dat ważności i stref czasowych?
+- **Odpowiedź:** daty liczę względem „dziś” w strefie aplikacji, nie na sztywno: `warsaw_today()` z `zoneinfo`, a w bazie zapisuję północ UTC tego dnia, bo tak sklep czyta dzień. Testuję granice z obu stron: kod z początkiem jutro jest odrzucany, z początkiem dziś i końcem dziś działa, a bez dat działa zawsze. Osobno sprawdzam przesunięcie początku już po dodaniu kodu do koszyka: kasa musi go odrzucić.
+- **Uwaga:** data wpisana na sztywno (np. 2026-12-20) przestaje testować to, co miała, gdy ten dzień minie. Daty względne testują to samo każdego dnia.
+- **Dowód:** `src/jersa/db/discount_codes.py` (`warsaw_today`, `utc_midnight`), A-DISC-06/07, A-CHK-13, A-ADM-07, R28, R41.
 
 ---
 

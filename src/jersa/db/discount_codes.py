@@ -38,19 +38,28 @@ def discount_code_row(
     *,
     kind: str = "percent",
     value: int = 10,
+    starts_on: date | None = None,
     ends_on: date | None = None,
     active: bool = True,
 ) -> dict[str, object]:
-    """Wiersz `DiscountCode`. Datę końca sklep czyta jako dzień z czasu UTC, więc zapisujemy
-    północ UTC tego dnia."""
-    return {
+    """Wiersz `DiscountCode`. Daty początku i końca sklep czyta jako dzień z czasu UTC, więc
+    zapisujemy północ UTC tego dnia. Bez daty początku kolumny `startsOn` w wierszu nie ma:
+    kod działa od razu, a wstawianie bez tej kolumny też musi działać."""
+    row: dict[str, object] = {
         "id": str(uuid.uuid4()),
         "code": code,
         "kind": kind,
         "value": value,
-        "endsOn": None if ends_on is None else datetime(*ends_on.timetuple()[:3], tzinfo=UTC),
+        "endsOn": utc_midnight(ends_on),
         "active": active,
     }
+    if starts_on is not None:
+        row["startsOn"] = utc_midnight(starts_on)
+    return row
+
+
+def utc_midnight(day: date | None) -> datetime | None:
+    return None if day is None else datetime(day.year, day.month, day.day, tzinfo=UTC)
 
 
 def insert_discount_code(conn: psycopg.Connection, row: dict[str, object]) -> None:
@@ -63,6 +72,14 @@ def insert_discount_code(conn: psycopg.Connection, row: dict[str, object]) -> No
 
 def set_code_active(conn: psycopg.Connection, code_id: str, active: bool) -> None:
     conn.execute('UPDATE "DiscountCode" SET active = %s WHERE id = %s', (active, code_id))
+
+
+def set_code_starts_on(conn: psycopg.Connection, code_id: str, starts_on: date | None) -> None:
+    """Przesuwa dzień początku kodu testu (np. na jutro po dodaniu kodu do koszyka)."""
+    conn.execute(
+        'UPDATE "DiscountCode" SET "startsOn" = %s WHERE id = %s AND lower(code) LIKE %s',
+        (utc_midnight(starts_on), code_id, OWN_PREFIX + "%"),
+    )
 
 
 def delete_discount_code(conn: psycopg.Connection, code_id: str) -> None:

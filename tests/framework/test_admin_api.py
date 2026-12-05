@@ -20,6 +20,18 @@ def test_create_code_sends_all_fields_and_remembers_code(recording_client):
     assert admin.created_codes == ["test-a", "test-b"]
 
 
+def test_create_code_sends_start_date_only_when_given(recording_client):
+    client = recording_client
+    AdminApi(client).create_code("test-a", "percent", 10, starts_on="2030-01-01")
+    assert client.calls[0][2]["json"] == {
+        "code": "test-a",
+        "kind": "percent",
+        "value": 10,
+        "endsOn": None,
+        "startsOn": "2030-01-01",
+    }
+
+
 def test_disable_code_sends_id_and_inactive(recording_client):
     client = recording_client
     AdminApi(client).disable_code("id-1")
