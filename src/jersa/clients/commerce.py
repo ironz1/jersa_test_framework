@@ -82,6 +82,14 @@ class CommerceApi:
         body = {"productSlug": slug, "size": size, "quantity": quantity, "customFit": custom_fit}
         return self.client.post(_CART, json=body)
 
+    def add_outfit(
+        self, slug: str, parts: list[dict[str, str]], quantity: int = 1
+    ) -> requests.Response:
+        """Komplet jako jedna pozycja koszyka: `parts` to części w kolejności kompletu,
+        każda z rozmiarem (`{"productSlug": ..., "size": ...}`)."""
+        body = {"outfitSlug": slug, "quantity": quantity, "parts": parts}
+        return self.client.post(_CART, json=body)
+
     def set_quantity(self, line_id: str, quantity: int) -> requests.Response:
         return self.client.patch(_CART, json={"lineId": line_id, "quantity": quantity})
 
