@@ -107,7 +107,7 @@ To samo co na Vercelu: `node scripts/prepare-database.mjs` (rewrite providera + 
 - `prisma` i `tsx` są w `devDependencies` → nie ma ich w obrazie standalone. Dlatego przygotowanie bazy w osobnej usłudze `db-init` (etap `builder`), a nie w entrypoincie aplikacji.
 - Standalone nie kopiuje `public/` ani `.next/static` — trzeba ręcznie.
 - Stan magazynowy: kolumna `ProductRow.stockBySize` (JSON) per produkt → test może wstawić własny produkt z własnym stanem.
-- Potwierdzone 2026-11-04: `next build` bez bazy pada na `/blog` (Prisma bez `try/catch`), a `/szycie-na-miare` zostawałaby na stałe z danymi z mocka. Rozwiązanie: ADR-007, zadanie dla Groka: [`docs/handoff/2026-11-05-etap-1-docker-fix.md`](docs/handoff/2026-11-05-etap-1-docker-fix.md).
+- Potwierdzone 2026-11-04: `next build` bez bazy pada na `/blog` (Prisma bez `try/catch`), a `/szycie-na-miare` zostawałaby na stałe z danymi z mocka. Rozwiązanie: ADR-007, zadanie dla Groka w notce z 2026-11-05 (notki z `docs/handoff/` zostają lokalnie, poza repo).
 - Seed nie zawierał wpisów bloga. Od `5e94298` (2026-11-05) tworzy jeden: `kombinezon-zamiast-sukienki` (id `blog-kombinezon`). Testy bloga, które coś zmieniają, i tak tworzą własny wpis (Etap 3).
 - `jersa-storefront.vercel.app` to piaskownica bez ruchu → traktujemy jako **STG**; właściwy sklep będzie na osobnym środowisku (PROD). Push na `main` sklepu deployuje od razu (brak PR-ów).
 - Agent sklepu (Grok) czyta `AGENTS.md` → `CLAUDE.md`; zasady „nie pushuj bez polecenia”, decyzje w `CLAUDE.md` + `docs/PLAN.md`.
@@ -136,7 +136,7 @@ To samo co na Vercelu: `node scripts/prepare-database.mjs` (rewrite providera + 
 - **Dane STG odbiegają od seedu:** `search?q=castello` różni się jednym polem (`isNew` na STG `true`, w seedzie `false`). Seed tylko dopisuje brakujące rekordy (`if (existing) continue`), więc zmiany zrobione w adminie na STG zostają. Testy na STG nie mogą więc zakładać wartości z seedu; sprawdzają kształt odpowiedzi (kontrakt) albo własne dane `test-`.
 - Na dysku C: zostało 11 GB (wcześniej 29 GB): kolejne buildy zostawiają stare warstwy i cache.
 
-**Projekt:** [`docs/superpowers/specs/2026-11-01-etap-1-docker-design.md`](docs/superpowers/specs/2026-11-01-etap-1-docker-design.md) · **Notka dla Groka:** [`docs/handoff/2026-11-01-etap-1-docker.md`](docs/handoff/2026-11-01-etap-1-docker.md)
+**Projekt:** [`docs/superpowers/specs/2026-11-01-etap-1-docker-design.md`](docs/superpowers/specs/2026-11-01-etap-1-docker-design.md) · **Notka dla Groka:** z 2026-11-01 (lokalnie, poza repo)
 
 > Implikacje z Etapu 0 (entrypoint z `prepare-database`) zastąpione przez usługę `db-init` — patrz projekt.
 
@@ -960,6 +960,7 @@ Plików `scripts/build_traceability.py` i `src/jersa/traceability.py` przy dodaw
 46. **Potwierdzaj błąd zależny od czasu kilkoma przebiegami równoległymi i jednym sekwencyjnym** — tak wyszła kolizja numerów zamówień w sklepie; D-ORD-01 dostał przy tym cenę sztuki `unitAmount`.
 47. **Testy kompletu jako jednej pozycji koszyka i zamówienia** — fixture kompletu z własnych produktów (ADR-018), opcjonalne pola linii kompletu w `cart.json`, 11 przypadków R39–R40.
 48. **Data początku kodu rabatowego** — `starts_on` w fixture i kliencie panelu, `startsOn` w schemacie panelu, granice dat w koszyku, kasie i panelu (R41).
+49. **Jedna zasada, co nie trafia do publicznego repo** — zbiorcza reguła w `CLAUDE.md`, `docs/handoff/` i scenariusze w `.gitignore` zamiast lokalnego `.git/info/exclude`, który działał tylko na jednym komputerze.
 
 ---
 
@@ -1011,7 +1012,7 @@ Pytania, które mogą paść, i odpowiedź oparta na **moim** frameworku (z link
 
 ### Dlaczego Dockerfile aplikacji jest w repo aplikacji, a nie w repo testów?
 - **Odpowiedź:** Dockerfile to przepis na zbudowanie aplikacji — zmienia się razem z nią (wersja Node, zależności, sposób budowania). W repo aplikacji zmienia się w tym samym commicie co kod, a PR buduje obraz z własnego Dockerfile. W repo testów po cichu by się psuł przy zmianach aplikacji, a naprawiałby go ktoś inny niż autor zmiany. Zasada: repo aplikacji produkuje artefakt (obraz), repo testów go konsumuje (compose). Zespół testów nie commituje do repo aplikacji — przekazuje wymagania z kryteriami akceptacji.
-- **Dowód:** ADR-006, `docs/handoff/2026-11-01-etap-1-docker.md`.
+- **Dowód:** ADR-006, notka dla agenta sklepu z 2026-11-01 (lokalnie, poza repo).
 
 ### Jak izolujesz dane testowe, gdy staging ma trwałą, współdzieloną bazę?
 - **Odpowiedź:** na poziomie **testu**, nie zestawu. Każdy test tworzy własne dane z unikalnym prefiksem (np. własny produkt ze stanem magazynowym) i w teardownie usuwa je po ID. Reset całej bazy przed zestawem odrzuciłem: koliduje z równoległymi przebiegami (nightly + smoke po deployu) i workerami pytest-xdist, niszczy cudze dane, a na produkcji byłby niemożliwy — wolę nawyk, który działa wszędzie. W Dockerze świeża baza na przebieg i tak przychodzi za darmo.

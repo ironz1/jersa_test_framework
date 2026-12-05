@@ -3,6 +3,10 @@
 .env.*
 !.env.example
 
+# Repo jest publiczne: notatki między agentami i scenariusze zostają lokalnie (CLAUDE.md, Konwencje)
+docs/handoff/
+docs/scenariusze-etap-3.md
+
 # Python
 __pycache__/
 *.py[cod]

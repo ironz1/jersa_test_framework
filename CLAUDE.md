@@ -47,6 +47,7 @@ conftest.py  pyproject.toml  uv.lock  .env.example  docker-compose.yml  .github/
 - Schematy kontraktów: `additionalProperties: false`, spisywane z realnych odpowiedzi.
 - Testy muszą być niezależne i działać równolegle (pytest-xdist).
 - Sekrety tylko w `.env` (nie commitujemy); wzór w `.env.example`. Repo jest **publiczne**.
+- Do publicznego repo nie trafiają: sekrety, dane osobowe (imię, e-mail, nazwa użytkownika w ścieżkach), handoffy z `docs/handoff/` i `docs/scenariusze-etap-3.md` (oba w `.gitignore`), wewnętrzne informacje sklepu (dane klientów, ceny zakupu, plany biznesowe) ani otwarte słabości przed poprawką (ADR-014). Przed commitem: `git diff --cached` pod tym kątem.
 - Zero stanu globalnego: dane między testami tylko przez fixtures. Fixtures w `src/jersa/fixtures/`, rejestrowane w `pytest_plugins` głównego `conftest.py`.
 - Adresy w `.env` przez `127.0.0.1`, nie `localhost` (na Windows `localhost` → najpierw `::1`, a porty compose są tylko na IPv4).
 - Macierz śledzenia: każdy test sklepu ma wpis w `docs/traceability.json` (przypadek → wymaganie → funkcja testu), a jego docstring zaczyna się od ID przypadku. Po zmianie danych: `uv run python scripts/build_traceability.py` i commit PDF razem z JSON-em. Pełna instrukcja: `KNOWLEDGE.md` sekcja 7.
