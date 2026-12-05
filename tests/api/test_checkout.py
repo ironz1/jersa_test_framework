@@ -1,9 +1,11 @@
 """Kasa przez API: `POST /api/commerce/orders` z polem `checkout` (formularz `/kasa`)."""
 
+from datetime import timedelta
+
 import pytest
 
 from jersa.clients.commerce import checkout_body
-from jersa.db.discount_codes import set_code_active
+from jersa.db.discount_codes import set_code_active, set_code_starts_on, warsaw_today
 from jersa.db.products import set_hidden
 
 pytestmark = pytest.mark.regression
@@ -188,3 +190,17 @@ def test_code_disabled_before_order_is_rejected(shop, product, make_discount_cod
     cart = _cart(shop)
     assert [line["productSlug"] for line in cart["lines"]] == [product.slug]
     assert cart["discountCode"] == ""
+
+
+def test_code_moved_to_later_start_blocks_order(shop, product, make_discount_code, db):
+    """A-CHK-13: kod, któremu po dodaniu do koszyka przesunięto początek na jutro, blokuje
+    zamówienie tym samym komunikatem co zły kod; produkty zostają w koszyku."""
+    assert shop.add_to_cart(product.slug).status_code == 200
+    code = make_discount_code()
+    assert shop.apply_discount(code.code).status_code == 200
+    set_code_starts_on(db, code.id, warsaw_today() + timedelta(days=1))
+
+    response = shop.checkout_order(checkout_body())
+    assert response.status_code == 400
+    assert response.json() == {"error": "Kod jest nieprawidłowy"}
+    assert [line["productSlug"] for line in _cart(shop)["lines"]] == [product.slug]

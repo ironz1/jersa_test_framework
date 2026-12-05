@@ -2,7 +2,7 @@
 
 - **Data:** 2026-11-01
 - **Status:** wdrożony lokalnie (2026-11-05); zostaje push sklepu i deploy na Vercelu
-- **Powiązane:** `KNOWLEDGE.md` ADR-003, ADR-005, ADR-006; notka dla Groka: `docs/handoff/2026-11-01-etap-1-docker.md`
+- **Powiązane:** `KNOWLEDGE.md` ADR-003, ADR-005, ADR-006; notka dla Groka z 2026-11-01 (lokalnie, poza repo)
 
 ## Po co
 

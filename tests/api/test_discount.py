@@ -78,28 +78,39 @@ def test_code_ignores_letter_case(shop, make_product, make_discount_code):
     assert _discount(shop) == (code.code, 20)
 
 
-@pytest.mark.parametrize("variant", ["nieznany", "wylaczony", "po-dacie"])
+@pytest.mark.parametrize("variant", ["nieznany", "wylaczony", "po-dacie", "przed-poczatkiem"])
 def test_invalid_code_is_rejected(shop, make_product, make_discount_code, variant):
-    """A-DISC-06: kod nieznany, wyłączony albo po dacie końca jest odrzucany; brak rabatu."""
+    """A-DISC-06: kod nieznany, wyłączony, po dacie końca albo przed dniem początku jest
+    odrzucany tym samym komunikatem; brak rabatu."""
     _cart_with(shop, make_product)
     if variant == "nieznany":
         text = "test-nie-ma-takiego-kodu"
     elif variant == "wylaczony":
         text = make_discount_code(active=False).code
-    else:
+    elif variant == "po-dacie":
         text = make_discount_code(ends_on=warsaw_today() - timedelta(days=1)).code
+    else:
+        text = make_discount_code(starts_on=warsaw_today() + timedelta(days=1)).code
     response = shop.apply_discount(text)
     assert response.status_code == 400
     assert response.json() == INVALID
     assert _discount(shop) == ("", 0)
 
 
-@pytest.mark.parametrize("ends", ["dzis", "bez-daty"])
-def test_code_valid_through_end_date(shop, make_product, make_discount_code, ends):
-    """A-DISC-07: kod działa do dnia końca włącznie (Europe/Warsaw); bez daty nie wygasa."""
+@pytest.mark.parametrize(
+    ("starts", "ends"),
+    [(None, 0), (None, None), (0, None), (0, 0), (-1, 1)],
+    ids=["koniec-dzis", "bez-dat", "poczatek-dzis", "poczatek-i-koniec-dzis", "w-srodku"],
+)
+def test_code_valid_between_start_and_end(shop, make_product, make_discount_code, starts, ends):
+    """A-DISC-07: kod działa od dnia początku do dnia końca, oba włącznie (Europe/Warsaw);
+    bez daty początku działa od razu, bez daty końca nie wygasa."""
     _cart_with(shop, make_product, amount=200)
-    ends_on = warsaw_today() if ends == "dzis" else None
-    code = make_discount_code(ends_on=ends_on)
+    today = warsaw_today()
+    code = make_discount_code(
+        starts_on=None if starts is None else today + timedelta(days=starts),
+        ends_on=None if ends is None else today + timedelta(days=ends),
+    )
     assert shop.apply_discount(code.code).json() == {"ok": True, "discount": 20}
 
 
