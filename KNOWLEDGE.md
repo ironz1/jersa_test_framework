@@ -361,6 +361,7 @@ To samo co na Vercelu: `node scripts/prepare-database.mjs` (rewrite providera + 
 **Wyniki**
 - Sklep z gałęzi `feat/podstrony-stopki` (czubek `b293b78`, pobranie w `b2d1b0c`; 7 commitów ponad `main` sklepu, jeszcze niewypchnięte), pusta baza po `down -v`: `-n 4` trzy razy 339 passed (ok. 18 s), `-n 0` 339 passed (ok. 29 s); po przebiegach w bazie nie zostaje żaden produkt, kod ani zamówienie testu. Pierwszy start padł w `db-init` (`P1001`, brak połączenia z Postgresem tuż po uruchomieniu Docker Desktop); ponowne `up` bez przebudowy przeszło.
 - Każdy z 13 nowych testów sprawdzony mutacją (12 mutacji, wszystkie czerwone). Dwie najważniejsze: w E-06 kasa z przelewem zamiast pobrania musi znaleźć przycisk PayU, więc „brak przycisku” nie wynika ze złego lokatora; w D-EXP-02 zamówienie PayU bez cofniętego terminu łamie kontrolę, więc kontrola naprawdę sprawdza wygaszanie.
+- Bramka na PR-ze sklepu (#20) z testami z tej gałęzi: 339 passed. Scalone 2026-12-21: najpierw sklep (PR #20), potem testy (PR #14), już po zielonej bramce.
 
 **Czego się nauczyłem**
 - Test „coś się nie stało” potrzebuje kontroli, że mechanizm w ogóle zadziałał. Zamówienie za pobraniem, które nie wygasło, nic nie dowodzi, jeśli wygaszanie się nie uruchomiło. Dlatego obok jest przeterminowane zamówienie PayU, które musi zostać anulowane.
