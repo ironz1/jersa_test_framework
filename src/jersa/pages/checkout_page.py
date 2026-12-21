@@ -8,6 +8,8 @@ from playwright.sync_api import Locator, Page
 # Cennik dostaw z kasy sklepu (Polska). Zmiana cennika w sklepie wymaga zmiany tutaj.
 COURIER = "Kurier DPD przelew"
 COURIER_PRICE = 15
+COD_COURIER = "Kurier DPD pobranie"
+COD_COURIER_PRICE = 20
 
 # Pełna etykieta pola na stronie → klucz kupującej (jak w polu `checkout` zamówienia).
 _BUYER_FIELDS = {
@@ -33,8 +35,15 @@ class CheckoutPage:
         for label, key in _BUYER_FIELDS.items():
             self._field(label).fill(buyer[key])
 
+    def open(self) -> None:
+        self._page.goto("/kasa")
+
+    def delivery(self, name: str) -> Locator:
+        """Radio metody dostawy. Pełna nazwa metody: „Kurier DPD” trafiłby w oba radia."""
+        return self._page.get_by_role("radio", name=re.compile(re.escape(name)))
+
     def choose_delivery(self, name: str) -> None:
-        self._page.get_by_role("radio", name=re.compile(re.escape(name))).check()
+        self.delivery(name).check()
 
     def accept_terms(self) -> None:
         self._page.get_by_role("checkbox", name=re.compile("regulaminem")).check()

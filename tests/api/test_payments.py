@@ -136,3 +136,16 @@ def test_notify_with_wrong_amount_is_rejected(shop, db, make_product, make_disco
     assert response.status_code == 400
     assert response.json() == {"error": "Kwota nie zgadza się z zamówieniem"}
     assert get_order(db, order_id)["status"] == "awaiting_payment"
+
+
+def test_cash_on_delivery_order_has_no_online_payment(shop, db, cod_order):
+    """A-PAY-14: start płatności dla zamówienia za pobraniem jest odrzucany („unavailable”);
+    zamówienie PayU nie powstaje, status zostaje „za pobraniem”."""
+    started = shop.start_payment(cod_order.id)
+    assert started.status_code == 200
+    assert started.json() == {"ok": False, "reason": "unavailable"}
+
+    row = get_order(db, cod_order.id)
+    assert row["status"] == "cash_on_delivery"
+    assert row["payuOrderId"] is None
+    assert row["payuRedirectUrl"] is None

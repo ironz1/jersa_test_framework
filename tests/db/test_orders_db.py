@@ -5,7 +5,15 @@ from datetime import timedelta
 
 import pytest
 
-from jersa.clients.commerce import EMAIL, MADE_TO_MEASURE, SHIPPING, checkout_body
+from jersa.clients.commerce import (
+    CASH_ON_DELIVERY,
+    COD_MADE_TO_MEASURE_ERROR,
+    EMAIL,
+    MADE_TO_MEASURE,
+    SHIPPING,
+    SHIPPING_METHODS,
+    checkout_body,
+)
 from jersa.db.orders import get_order, orders_of
 from jersa.db.products import read_stock, set_hidden
 
@@ -140,3 +148,42 @@ def test_order_with_hidden_product_leaves_no_trace(db, shop, make_product, shape
 
     assert orders_of(db, hidden_later.slug) == []
     assert read_stock(db, hidden_later.slug) == {"36": 3}
+
+
+# Status nowego zamówienia z kasy według dostawy: pobranie nie czeka na płatność online.
+STATUS_BY_SHIPPING = {
+    "odbior-osobisty": "awaiting_payment",
+    "kurier-dpd": "awaiting_payment",
+    CASH_ON_DELIVERY: "cash_on_delivery",
+}
+
+
+@pytest.mark.parametrize(("method", "status"), list(STATUS_BY_SHIPPING.items()))
+def test_order_status_depends_on_shipping(db, shop, product, method, status):
+    """D-ORD-09: pobranie daje zamówienie „za pobraniem”, pozostałe dostawy „oczekuje na
+    płatność”; w obu przypadkach suma z dostawą, stan rozmiaru −1 i brak zamówienia PayU."""
+    assert shop.add_to_cart(product.slug, "36").status_code == 200
+    response = shop.checkout_order(checkout_body(shippingMethodId=method))
+    assert response.status_code == 200, response.text
+    row = get_order(db, response.json()["order"]["id"])
+
+    assert row["status"] == status
+    assert row["total"] == product.price + SHIPPING_METHODS[method]
+    assert row["payuOrderId"] is None
+    assert read_stock(db, product.slug) == {**product.stock, "36": product.stock["36"] - 1}
+
+
+def test_cash_on_delivery_rejects_made_to_measure(db, shop, product):
+    """D-ORD-10: pobranie z pozycją szytą na miarę jest odrzucane i nie zostawia wiersza ani
+    zmiany stanu; ten sam koszyk z dostawą opłacaną z góry przechodzi."""
+    assert shop.add_to_cart(product.slug, "36").status_code == 200
+    assert shop.add_to_cart(product.slug, MADE_TO_MEASURE, custom_fit=True).status_code == 200
+    response = shop.checkout_order(checkout_body(shippingMethodId=CASH_ON_DELIVERY))
+    assert response.status_code == 400
+    assert response.json() == {"error": COD_MADE_TO_MEASURE_ERROR}
+    assert orders_of(db, product.slug) == []
+    assert read_stock(db, product.slug) == product.stock
+
+    # Odrzucenie dotyczy tylko pobrania: koszyk został, przelew go przyjmuje.
+    prepaid = shop.checkout_order(checkout_body(shippingMethodId="kurier-dpd"))
+    assert prepaid.status_code == 200, prepaid.text

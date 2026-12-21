@@ -2,6 +2,7 @@
 
 import pytest
 
+from jersa.clients.commerce import checkout_body
 from jersa.db.orders import backdate_expiry, get_order
 from jersa.db.products import read_stock
 
@@ -48,3 +49,26 @@ def test_canceled_after_paid_keeps_order_paid(db, shop, product, placed_order):
 
     assert get_order(db, placed_order.id)["status"] == "paid"
     assert read_stock(db, product.slug) == stock_after_payment
+
+
+def test_cash_on_delivery_order_does_not_expire(db, make_shop, product, cod_order):
+    """D-EXP-02: zamówienie za pobraniem po terminie nie wygasa: status i zarezerwowany stan
+    zostają, a nieopłacone zamówienie PayU po terminie obok zostaje anulowane."""
+    other = make_shop()
+    assert other.add_to_cart(product.slug, "38").status_code == 200
+    created = other.checkout_order(checkout_body())
+    assert created.status_code == 200, created.text
+    payu_order_id = created.json()["order"]["id"]
+    backdate_expiry(db, cod_order.id)
+    backdate_expiry(db, payu_order_id)
+
+    # Start płatności najpierw wygasza nieopłacone zamówienia sklepu. Anulowane zamówienie PayU
+    # dowodzi, że wygaszanie się wykonało; bez niego test przeszedłby też bez wygaszania.
+    started = other.start_payment(payu_order_id)
+    assert started.json() == {"ok": False, "reason": "unavailable"}
+    assert get_order(db, payu_order_id)["status"] == "cancelled"
+
+    assert get_order(db, cod_order.id)["status"] == "cash_on_delivery"
+    stock = read_stock(db, product.slug)
+    assert stock["36"] == product.stock["36"] - cod_order.quantity
+    assert stock["38"] == product.stock["38"]

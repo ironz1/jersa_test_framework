@@ -36,3 +36,17 @@ def test_disable_code_sends_id_and_inactive(recording_client):
     client = recording_client
     AdminApi(client).disable_code("id-1")
     assert client.calls == [("POST", CODES, {"json": {"id": "id-1", "active": False}})]
+
+
+def test_set_order_status_sends_id_and_status(recording_client):
+    client = recording_client
+    AdminApi(client).set_order_status("o-1", "shipped")
+    assert client.calls == [
+        ("PATCH", "/api/admin/orders", {"json": {"id": "o-1", "status": "shipped"}})
+    ]
+
+
+def test_delete_order_sends_id(recording_client):
+    client = recording_client
+    AdminApi(client).delete_order("o-1")
+    assert client.calls == [("DELETE", "/api/admin/orders", {"json": {"id": "o-1"}})]
