@@ -351,6 +351,21 @@ To samo co na Vercelu: `node scripts/prepare-database.mjs` (rewrite providera + 
 - Granice dat trzeba sprawdzać po obu stronach: dzień przed początkiem odrzucony, dzień początku i dzień końca przyjęte, a „dziś” liczone w strefie sklepu (Europe/Warsaw), nie komputera z testami.
 - Zmiana ważności kodu między dodaniem do koszyka a zamówieniem to osobny przypadek: sklep musi sprawdzić kod jeszcze raz przy kasie.
 
+### Pobranie bez PayU — 2026-12-21
+
+**Co powstało**
+- Gałąź `feat/podstrony-stopki` w parze z gałęzią sklepu (handoff z 2026-12-21), odbita od `main` repo testów. Dostawa „Kurier DPD pobranie” daje zamówienie ze statusem `cash_on_delivery`: bez PayU, bez wygasania po 30 minutach, ze stanem zarezerwowanym do wysyłki, zwrotu albo usunięcia. Szycia na miarę nie da się zamówić za pobraniem.
+- Framework: stałe `CASH_ON_DELIVERY` i `COD_MADE_TO_MEASURE_ERROR`, fixture `cod_order` (zamówienie za pobraniem przez kasę), `AdminApi.set_order_status` i `delete_order` (`/api/admin/orders`), `CheckoutPage.open` i `delivery`, `OrderPage.pay_button`; 2 testy frameworka.
+- 11 przypadków (R42–R43): D-ORD-09 (status zależny od dostawy, parametryzowany po trzech metodach, więc jest też kontrolą, że przelew i odbiór dalej czekają na PayU), D-ORD-10, D-EXP-02, A-PAY-14, A-ADM-08…11, E-06, E-07. Notatki R6 i R26 poprawione: R26 mówiła, że pobranie płaci się przez PayU. Kontrakty bez zmian, jak w handoffie.
+
+**Wyniki**
+- Sklep z gałęzi `feat/podstrony-stopki` (czubek `b293b78`, pobranie w `b2d1b0c`; 7 commitów ponad `main` sklepu, jeszcze niewypchnięte), pusta baza po `down -v`: `-n 4` trzy razy 339 passed (ok. 18 s), `-n 0` 339 passed (ok. 29 s); po przebiegach w bazie nie zostaje żaden produkt, kod ani zamówienie testu. Pierwszy start padł w `db-init` (`P1001`, brak połączenia z Postgresem tuż po uruchomieniu Docker Desktop); ponowne `up` bez przebudowy przeszło.
+- Każdy z 13 nowych testów sprawdzony mutacją (12 mutacji, wszystkie czerwone). Dwie najważniejsze: w E-06 kasa z przelewem zamiast pobrania musi znaleźć przycisk PayU, więc „brak przycisku” nie wynika ze złego lokatora; w D-EXP-02 zamówienie PayU bez cofniętego terminu łamie kontrolę, więc kontrola naprawdę sprawdza wygaszanie.
+
+**Czego się nauczyłem**
+- Test „coś się nie stało” potrzebuje kontroli, że mechanizm w ogóle zadziałał. Zamówienie za pobraniem, które nie wygasło, nic nie dowodzi, jeśli wygaszanie się nie uruchomiło. Dlatego obok jest przeterminowane zamówienie PayU, które musi zostać anulowane.
+- Zanim sprawdzę, że stan wrócił, sprawdzam, że był zarezerwowany. Inaczej „stan jak na początku” przechodzi też wtedy, gdy zamówienie nigdy go nie zdjęło.
+
 <!--
 ### Etap N — <data rozpoczęcia> → <data zakończenia>
 - **Zrobione:**
@@ -961,6 +976,7 @@ Plików `scripts/build_traceability.py` i `src/jersa/traceability.py` przy dodaw
 47. **Testy kompletu jako jednej pozycji koszyka i zamówienia** — fixture kompletu z własnych produktów (ADR-018), opcjonalne pola linii kompletu w `cart.json`, 11 przypadków R39–R40.
 48. **Data początku kodu rabatowego** — `starts_on` w fixture i kliencie panelu, `startsOn` w schemacie panelu, granice dat w koszyku, kasie i panelu (R41).
 49. **Jedna zasada, co nie trafia do publicznego repo** — zbiorcza reguła w `CLAUDE.md`, `docs/handoff/` i scenariusze w `.gitignore` zamiast lokalnego `.git/info/exclude`, który działał tylko na jednym komputerze.
+50. **Testuj, że coś się nie stało, razem z kontrolą, że mechanizm zadziałał** — pobranie po terminie nie wygasa, a przeterminowane zamówienie PayU obok musi zostać anulowane (D-EXP-02); przed sprawdzeniem zwrotu stanu potwierdź, że stan był zarezerwowany.
 
 ---
 
@@ -1249,6 +1265,11 @@ Pytania, które mogą paść, i odpowiedź oparta na **moim** frameworku (z link
 - **Odpowiedź:** daty liczę względem „dziś” w strefie aplikacji, nie na sztywno: `warsaw_today()` z `zoneinfo`, a w bazie zapisuję północ UTC tego dnia, bo tak sklep czyta dzień. Testuję granice z obu stron: kod z początkiem jutro jest odrzucany, z początkiem dziś i końcem dziś działa, a bez dat działa zawsze. Osobno sprawdzam przesunięcie początku już po dodaniu kodu do koszyka: kasa musi go odrzucić.
 - **Uwaga:** data wpisana na sztywno (np. 2026-12-20) przestaje testować to, co miała, gdy ten dzień minie. Daty względne testują to samo każdego dnia.
 - **Dowód:** `src/jersa/db/discount_codes.py` (`warsaw_today`, `utc_midnight`), A-DISC-06/07, A-CHK-13, A-ADM-07, R28, R41.
+
+### Jak przetestować, że coś się NIE wydarzyło?
+- **Odpowiedź:** sam brak zmiany niczego nie dowodzi, bo przejdzie też wtedy, gdy mechanizm w ogóle się nie uruchomił. Dlatego w tym samym teście stawiam kontrolę, która musi się zmienić. Przykład: zamówienie za pobraniem nie może wygasnąć po 30 minutach. Cofam w bazie termin jemu i zwykłemu zamówieniu PayU, uruchamiam wygaszanie i sprawdzam oba: PayU ma być anulowane, a pobranie zostaje ze swoim stanem. Tak samo przy zwrocie stanu: najpierw sprawdzam, że stan był zarezerwowany, dopiero potem, że wrócił.
+- **Czego unikam:** asercji „status bez zmian” bez dowodu, że coś mogło go zmienić; czekania 30 minut zamiast cofnięcia daty w bazie.
+- **Dowód:** `tests/db/test_payments_db.py` (D-EXP-02), `tests/api/test_admin_orders.py` (A-ADM-09, A-ADM-10), R42.
 
 ---
 

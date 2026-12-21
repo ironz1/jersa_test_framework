@@ -9,6 +9,7 @@ from jersa.clients.api_client import ApiClient
 
 ADMIN_COOKIE = "jersa_admin"
 _CODES = "/api/admin/discount-codes"
+_ORDERS = "/api/admin/orders"
 
 
 class AdminApi:
@@ -40,3 +41,10 @@ class AdminApi:
 
     def disable_code(self, code_id: str) -> requests.Response:
         return self.client.post(_CODES, json={"id": code_id, "active": False})
+
+    def set_order_status(self, order_id: str, status: str) -> requests.Response:
+        """Zmiana statusu zamówienia w panelu: `shipped` (Wysłane) albo `returned` (Zwrócone)."""
+        return self.client.patch(_ORDERS, json={"id": order_id, "status": status})
+
+    def delete_order(self, order_id: str) -> requests.Response:
+        return self.client.delete(_ORDERS, json={"id": order_id})

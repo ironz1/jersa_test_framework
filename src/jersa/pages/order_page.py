@@ -23,3 +23,8 @@ class OrderPage:
     @property
     def total(self) -> Locator:
         return self._page.get_by_text(re.compile(r"\d,\d{2} zł$"))
+
+    @property
+    def pay_button(self) -> Locator:
+        """Przycisk płatności PayU. Zamówienie za pobraniem nie może go mieć."""
+        return self._page.get_by_role("button", name=re.compile("zapłać z payu", re.IGNORECASE))

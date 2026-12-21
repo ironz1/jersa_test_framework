@@ -33,6 +33,9 @@ SHIPPING_METHODS = {
     "kurier-dpd": 15,
     "kurier-dpd-pobranie": 20,
 }
+# Pobranie: zamówienie bez PayU, płatne kurierowi przy odbiorze (status `cash_on_delivery`).
+CASH_ON_DELIVERY = "kurier-dpd-pobranie"
+COD_MADE_TO_MEASURE_ERROR = "Szycie na miarę opłacasz z góry. Wybierz inną dostawę."
 
 
 def checkout_body(**overrides: object) -> dict[str, object]:
